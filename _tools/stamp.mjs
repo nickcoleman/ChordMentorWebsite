@@ -2,7 +2,9 @@
 //   <!-- head:start --> … <!-- head:end -->       icons, stylesheet, Smart App Banner, Open Graph, Twitter
 //   <!-- header:start --> … <!-- header:end -->   site header and nav
 //   <!-- footer:start --> … <!-- footer:end -->   site footer
-// Each page keeps its own <title> and <meta name="description"> above the head markers; the
+// Also stamped: WebSite structured data on the home page and BreadcrumbList on pages that show a
+// breadcrumb (<nav class="crumbs">), both made from what the page shows. 404.html gets noindex and no
+// canonical. Each page keeps its own <title> and <meta name="description"> above the head markers; the
 // Open Graph and Twitter tags are made from them. Run from website/ after editing a page or a
 // partial below, and commit the output:  node _tools/stamp.mjs
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
@@ -26,6 +28,24 @@ const pages = [];
   }
 })('.');
 
+// Pages that must stay out of search results: no canonical, no og:url, a noindex tag.
+const NOINDEX = new Set(['404.html']);
+
+const ld = obj => `<script type="application/ld+json">\n${JSON.stringify(obj)}\n</script>`;
+
+// BreadcrumbList from the visible crumbs, e.g. <a href="/guides/">Guides</a> / Strumming
+function breadcrumbs(html, url) {
+  const m = html.match(/<nav class="crumbs"[^>]*>([\s\S]*?)<\/nav>/);
+  if (!m) return '';
+  const unesc = t => t.replace(/&amp;/g, '&');
+  const items = m[1].split(' / ').map((part, i, all) => {
+    const a = part.match(/<a href="([^"]+)">([^<]+)<\/a>/);
+    return { '@type': 'ListItem', position: i + 1, name: unesc((a ? a[2] : part).trim()), item: a ? SITE + a[1] : url };
+  });
+  if (items.length < 2) return '';
+  return ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items });
+}
+
 const esc = s => s.replace(/&(?!\w+;)/g, '&amp;').replace(/"/g, '&quot;');
 
 for (const file of pages) {
@@ -36,9 +56,15 @@ for (const file of pages) {
   const desc = (html.match(/<meta name="description" content="([^"]*)">/) || [])[1] || '';
   const ogTitle = title.replace(/&amp;/g, '&');
 
+  const noindex = NOINDEX.has(rel);
+  const url = `${SITE}${path}`;
+  const structured = path === '/'
+    ? ld({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'ChordMentor', alternateName: 'Chord Mentor', url: `${SITE}/` })
+    : breadcrumbs(html, url);
+
   const head = `
 <meta name="apple-itunes-app" content="app-id=6827199615">
-<link rel="canonical" href="${SITE}${path}">
+${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url}">`}
 <link rel="icon" href="/images/icon.png">
 <link rel="apple-touch-icon" href="/images/icon.png">
 <meta name="theme-color" content="#F8F5F0" media="(prefers-color-scheme: light)">
@@ -47,8 +73,8 @@ for (const file of pages) {
 <meta property="og:site_name" content="ChordMentor">
 <meta property="og:title" content="${esc(ogTitle)}">
 <meta property="og:description" content="${desc}">
-<meta property="og:url" content="${SITE}${path}">
-<meta property="og:image" content="${SITE}${OG_IMAGE}">
+${noindex ? '' : `<meta property="og:url" content="${url}">
+`}<meta property="og:image" content="${SITE}${OG_IMAGE}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="ChordMentor's string lanes and chord diagrams beside the app on iPhone">
@@ -58,6 +84,7 @@ for (const file of pages) {
 <meta name="twitter:image" content="${SITE}${OG_IMAGE}">
 <link rel="stylesheet" href="/style.css">
 <script src="/js/device.js"></script>
+${structured}
 `;
 
   const cur = (match) => (match ? ' aria-current="page"' : '');
@@ -65,7 +92,7 @@ for (const file of pages) {
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="/"${path === '/' ? ' aria-current="page"' : ''}><img src="/images/icon.png" alt="" width="30" height="30"><span>ChordMentor</span></a>
+    <a class="brand" href="/"${path === '/' ? ' aria-current="page"' : ''}><img src="/images/icon-96.png" alt="" width="30" height="30"><span>ChordMentor</span></a>
     <div class="device-switch" role="group" aria-label="Show screens for">
       <button type="button" data-device-pick="iphone" aria-pressed="true" title="iPhone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2.5" width="8" height="19" rx="2"/><path d="M11 5h2"/></svg><span>iPhone</span></button>
       <button type="button" data-device-pick="ipad" aria-pressed="false" title="iPad"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M5 11v2"/></svg><span>iPad</span></button>

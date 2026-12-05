@@ -25,6 +25,8 @@ server, not as files.
 | `/support.html` | `support.html` (App Store Connect's Support URL: keep this path) |
 | `/privacy.html` | `privacy.html` (App Store Connect's Privacy Policy URL: keep this path) |
 
+`404.html` is GitHub Pages' not-found page (served with status 404, `noindex`, not in the sitemap).
+
 Support email: chordmentor@nickcoleman.io.
 
 ## Shared header, footer and head tags
@@ -38,8 +40,23 @@ footer. After editing a page's title or description, or the header or footer in 
 node website/_tools/stamp.mjs
 ```
 
-and commit the stamped pages. Folders starting with `_` (`_tools`, `_design`) aren't published by
+and commit the stamped pages. The script also stamps `WebSite` structured data on the home page and
+`BreadcrumbList` on pages with a `<nav class="crumbs">`; the home page's `SoftwareApplication` block is
+written by hand in `index.html`. Folders starting with `_` (`_tools`, `_design`) aren't published by
 GitHub Pages.
+
+## Search checks
+
+```sh
+node _tools/check.mjs
+```
+
+Checks every page for one title, description and `<h1>`, a canonical that matches its path, heading
+order, duplicate ids, JSON-LD that parses, links and images that resolve, image `width`/`height` that match
+the file, nothing loaded from another host, and that `sitemap.xml` lists exactly the indexable pages. Run
+it after adding or renaming a page (and add the page to `sitemap.xml`). Warnings about title and
+description length are advice, not failures. `images/icon-96.png` is the small header icon; `icon.png`
+stays the favicon and touch icon.
 
 ## Images
 
